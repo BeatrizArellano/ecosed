@@ -42,6 +42,8 @@ module om_degradation
       type(type_diagnostic_variable_id) :: id_rem_ch4
       type(type_diagnostic_variable_id) :: id_nloss_denit
 
+      type(type_diagnostic_variable_id) :: id_dic_prod_aer, id_dic_prod_denit, id_dic_prod_mn
+      type(type_diagnostic_variable_id) :: id_dic_prod_fe, id_dic_prod_so4, id_dic_prod_ch4, id_dic_prod_rem
       type(type_diagnostic_variable_id) :: id_alk_prod_aer
       type(type_diagnostic_variable_id) :: id_alk_prod_denit
       type(type_diagnostic_variable_id) :: id_alk_prod_mn
@@ -79,6 +81,7 @@ module om_degradation
       logical :: form_pyrite
       logical :: save_process_rates
       logical :: save_alkalinity_changes
+      logical :: save_dic_changes
 
    contains
       procedure :: initialize
@@ -134,6 +137,7 @@ contains
 
       call self%get_parameter(self%save_process_rates, 'process_rates', '', 'Save process-rate diagnostics', default=.false.)
       call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', 'Save alkalinity-change diagnostics', default=.false.)
+      call self%get_parameter(self%save_dic_changes, 'dic_changes', '', 'Save DIC-change diagnostics', default=.false.)
 
       call self%get_parameter(self%form_pyrite, 'form_pyrite', '', &
            'Prescribed pyrite formation; WARNING: pyrite/use_fe must be false to avoid double formation', default=.false.)
@@ -203,6 +207,25 @@ contains
             'N loss to N2 by denitrification; per porewater volume in sediment (per water volume otherwise)')
       end if
 
+      if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_prod_aer, 'DIC_PROD_AER', 'mmol C m-3 d-1', &
+              'DIC from aerobic POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_denit, 'DIC_PROD_DENIT', 'mmol C m-3 d-1', &
+              'DIC from denitrification-linked POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_mn, 'DIC_PROD_MN', 'mmol C m-3 d-1', &
+              'DIC from Mn reduction-linked POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_fe, 'DIC_PROD_FE', 'mmol C m-3 d-1', &
+              'DIC from Fe reduction-linked POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_so4, 'DIC_PROD_SO4', 'mmol C m-3 d-1', &
+              'DIC from sulfate reduction-linked POM remineralisation; ' // &
+              'per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_ch4, 'DIC_PROD_CH4', 'mmol C m-3 d-1', &
+              'DIC from methanogenic POM remineralisation (0.5 DIC per organic C); ' // &
+              'per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_rem, 'DIC_PROD_REM', 'mmol C m-3 d-1', &
+              'DIC from total POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+      end if
+
       if (self%save_alkalinity_changes) then
          if (self%form_pyrite) call self%register_diagnostic_variable(self%id_alk_prod_pyrite, &
                'ALK_PROD_PYRITE', 'mmol eq m-3 d-1', &
@@ -259,6 +282,7 @@ contains
 
       ! Stoichiometric products and sinks
       real(rk) :: dic_prod_rem
+      real(rk) :: dic_prod_aer, dic_prod_denit, dic_prod_mn, dic_prod_fe, dic_prod_so4, dic_prod_ch4
       real(rk) :: o2_cons_rem
       real(rk) :: no3_cons_denit
       real(rk) :: n_loss_denit
@@ -715,6 +739,24 @@ contains
          rem_pom_s_tot = rem_pom_s_aer + rem_pom_s_denit + rem_pom_s_mn + rem_pom_s_fe + rem_pom_s_so4 + rem_pom_s_ch4
          rem_pom_r_tot = rem_pom_r_aer + rem_pom_r_denit + rem_pom_r_mn + rem_pom_r_fe + rem_pom_r_so4 + rem_pom_r_ch4
 
+         ! Pathway DIC production on solid-volume basis; CH4 pathway yields 0.5 DIC per C.
+         dic_prod_aer = self%c_to_n_pom_l * rem_pom_l_aer &
+                      + self%c_to_n_pom_s * rem_pom_s_aer &
+                      + self%c_to_n_pom_r * rem_pom_r_aer
+         dic_prod_denit = self%c_to_n_pom_l * rem_pom_l_denit &
+                      + self%c_to_n_pom_s * rem_pom_s_denit &
+                      + self%c_to_n_pom_r * rem_pom_r_denit
+         dic_prod_mn = self%c_to_n_pom_l * rem_pom_l_mn &
+                      + self%c_to_n_pom_s * rem_pom_s_mn &
+                      + self%c_to_n_pom_r * rem_pom_r_mn
+         dic_prod_fe = self%c_to_n_pom_l * rem_pom_l_fe &
+                      + self%c_to_n_pom_s * rem_pom_s_fe &
+                      + self%c_to_n_pom_r * rem_pom_r_fe
+         dic_prod_so4 = self%c_to_n_pom_l * rem_pom_l_so4 &
+                      + self%c_to_n_pom_s * rem_pom_s_so4 &
+                      + self%c_to_n_pom_r * rem_pom_r_so4
+         dic_prod_ch4 = 0.5_rk * c_remin_ch4
+
          ! NH4 production during remineralisation.
          ! For each mol N of remineralised organic matter, 1 mol of NH4 is produced.
          ! Convert NH4 production from solid-phase to porewater-volume units.
@@ -781,6 +823,16 @@ contains
             _SET_DIAGNOSTIC_(self%id_rem_so4,     rem_so4_total   * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_rem_ch4,     rem_ch4_total   * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_nloss_denit, n_loss_denit    * secs_pr_day)
+         end if
+
+         if (self%save_dic_changes) then
+             _SET_DIAGNOSTIC_(self%id_dic_prod_aer, p2d * dic_prod_aer * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_denit, p2d * dic_prod_denit * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_mn, p2d * dic_prod_mn * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_fe, p2d * dic_prod_fe * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_so4, p2d * dic_prod_so4 * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_ch4, p2d * dic_prod_ch4 * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_rem, dic_prod_rem * secs_pr_day)
          end if
 
          if (self%save_alkalinity_changes) then

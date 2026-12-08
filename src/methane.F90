@@ -39,6 +39,7 @@ module methane
         ! --- Diagnostics
         type(type_diagnostic_variable_id) :: id_ch4_ox      
         type(type_diagnostic_variable_id) :: id_ch4_an
+        type(type_diagnostic_variable_id) :: id_dic_ch4_ox, id_dic_ch4_an
         type(type_diagnostic_variable_id) :: id_alk_ch4_an
 
         ! --- Parameters
@@ -48,6 +49,7 @@ module methane
         real(rk) :: o2_ch4_anox_thr          ! O2 where AOM is fully suppressed
         logical  :: save_process_rates
         logical  :: save_alkalinity_changes
+        logical :: save_dic_changes
         
     contains
         procedure :: initialize
@@ -72,6 +74,8 @@ contains
 
         call self%get_parameter(self%save_process_rates, 'process_rates', '', 'Save process-rate diagnostics', default=.false.)
         call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', 'Save alkalinity-change diagnostics', default=.false.)
+        call self%get_parameter(self%save_dic_changes, 'dic_changes', '', &
+             'Save DIC-change diagnostics', default=.false.)
  
         ! ---------------- State variables ----------------
         call self%register_state_variable(self%id_ch4, 'ch4', 'mmol m-3', 'Dissolved methane', initial_value=0.0_rk, minimum=0.0_rk, no_river_dilution=.true.)
@@ -92,6 +96,13 @@ contains
             call self%register_diagnostic_variable(self%id_ch4_an, 'CH4_AN', 'mmol m-3 d-1', &
             'Anaerobic methane oxidation rate via SO4; per porewater volume in sediment (per water volume otherwise)')
         end if
+        if (self%save_dic_changes) then
+           call self%register_diagnostic_variable(self%id_dic_ch4_ox, 'DIC_CH4_OX', 'mmol C m-3 d-1', &
+               'DIC production from aerobic methane oxidation; per porewater volume in sediment (per water volume otherwise)')
+           call self%register_diagnostic_variable(self%id_dic_ch4_an, 'DIC_CH4_ANOX', 'mmol C m-3 d-1', &
+               'DIC production from anaerobic methane oxidation; per porewater volume in sediment (per water volume otherwise)')
+        end if
+
 
         if (self%save_alkalinity_changes) then
             call self%register_diagnostic_variable(self%id_alk_ch4_an, 'ALK_CH4_ANOX', 'mmol eq m-3 d-1', &
@@ -182,6 +193,11 @@ contains
                 _SET_DIAGNOSTIC_(self%id_ch4_ox, ch4_ox * secs_per_day)
                 _SET_DIAGNOSTIC_(self%id_ch4_an, ch4_an * secs_per_day)
             end if
+            if (self%save_dic_changes) then
+               _SET_DIAGNOSTIC_(self%id_dic_ch4_ox, dic_per_ch4_ox * ch4_ox * secs_per_day)
+               _SET_DIAGNOSTIC_(self%id_dic_ch4_an, dic_per_ch4_an * ch4_an * secs_per_day)
+            end if
+
 
             if (self%save_alkalinity_changes) then
                 _SET_DIAGNOSTIC_(self%id_alk_ch4_an, alk_per_ch4_an * ch4_an * secs_per_day)

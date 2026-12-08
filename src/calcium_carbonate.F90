@@ -49,6 +49,7 @@ module calcium_carbonate
       ! --- Diagnostics
       type(type_diagnostic_variable_id) :: id_calcite_diss
       type(type_diagnostic_variable_id) :: id_calcite_precip
+      type(type_diagnostic_variable_id) :: id_dic_calcite_diss, id_dic_calcite_precip
       type(type_diagnostic_variable_id) :: id_alk_calcite_diss
       type(type_diagnostic_variable_id) :: id_alk_calcite_precip
 
@@ -58,6 +59,7 @@ module calcium_carbonate
       real(rk) :: k_prec          ! Abiotic precipitation rate constant, internally converted to s-1
       logical  :: save_process_rates
       logical  :: save_alkalinity_changes
+      logical :: save_dic_changes
 
    contains
       procedure :: initialize
@@ -91,6 +93,8 @@ contains
 
       call self%get_parameter(self%save_process_rates, 'process_rates', '', 'Save process-rate diagnostics', default=.false.)
       call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', 'Save alkalinity-change diagnostics', default=.false.)
+      call self%get_parameter(self%save_dic_changes, 'dic_changes', '', &
+           'Save DIC-change diagnostics', default=.false.)
 
       ! ---------------- State variables ----------------
       call self%register_state_variable(self%id_calcite, 'calcite', 'mmol m-3', 'Calcite (CaCO3)', &
@@ -112,6 +116,13 @@ contains
          call self%register_diagnostic_variable(self%id_calcite_precip, 'CALCITE_PRECIP', 'mmol m-3 d-1', &
             'Abiotic calcite precipitation rate; per solid volume in sediment (per water volume otherwise)')
       end if
+      if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_calcite_diss, 'DIC_CALCITE_DISS', 'mmol C m-3 d-1', &
+               'DIC production by calcite dissolution; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_calcite_precip, 'DIC_CALCITE_PRECIP', 'mmol C m-3 d-1', &
+               'DIC consumption by calcite precipitation; per porewater volume in sediment (per water volume otherwise)')
+      end if
+
 
       if (self%save_alkalinity_changes) then
          call self%register_diagnostic_variable(self%id_alk_calcite_diss, 'ALK_CALCITE_DISS', 'mmol eq m-3 d-1', &
@@ -239,6 +250,11 @@ contains
             _SET_DIAGNOSTIC_(self%id_calcite_diss,   r_diss * secs_per_day)
             _SET_DIAGNOSTIC_(self%id_calcite_precip, r_prec * secs_per_day)
          end if
+         if (self%save_dic_changes) then
+            _SET_DIAGNOSTIC_(self%id_dic_calcite_diss, p2d * r_diss * secs_per_day)
+            _SET_DIAGNOSTIC_(self%id_dic_calcite_precip, -p2d * r_prec * secs_per_day)
+         end if
+
 
          if (self%save_alkalinity_changes) then
             _SET_DIAGNOSTIC_(self%id_alk_calcite_diss,    2.0_rk * p2d * r_diss * secs_per_day)

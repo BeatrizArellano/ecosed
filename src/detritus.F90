@@ -40,6 +40,7 @@ module detritus
       ! --- Diagnostics
       type(type_diagnostic_variable_id) :: id_total_det
       type(type_diagnostic_variable_id) :: id_remin_det
+      type(type_diagnostic_variable_id) :: id_dic_prod_aer
       type(type_diagnostic_variable_id) :: id_alk_prod_aer
 
       ! --- Parameters
@@ -54,6 +55,7 @@ module detritus
 
       logical  :: save_process_rates
       logical  :: save_alkalinity_changes
+      logical :: save_dic_changes
       
    contains
       procedure :: initialize
@@ -88,6 +90,8 @@ contains
 
       call self%get_parameter(self%save_process_rates, 'process_rates', '', 'Save process-rate diagnostics', default=.false.)
       call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', 'Save alkalinity-change diagnostics', default=.false.)
+      call self%get_parameter(self%save_dic_changes, 'dic_changes', '', &
+           'Save DIC-change diagnostics', default=.false.)
 
       ! ---------------- State variables ----------------
       call self%register_state_variable(self%id_det, 'det', 'mmol N m-3', 'Detritus', initial_value=0.001_rk, minimum=0.0_rk, vertical_movement=self%w_det)
@@ -119,6 +123,11 @@ contains
          call self%register_diagnostic_variable(self%id_remin_det, 'REMIN_DET', 'mmol N m-3 d-1', &
             'Detritus remineralisation rate; per water volume')
       end if
+      if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_prod_aer, 'DIC_PROD_AER', 'mmol C m-3 d-1', &
+               'DIC production from detritus aerobic remineralisation; per water volume')
+      end if
+
       if (self%save_alkalinity_changes) then
          call self%register_diagnostic_variable(self%id_alk_prod_aer, 'ALK_PROD_AER', 'mmol eq m-3 d-1', &
             'Alkalinity change due to aerobic remineralisation; per water volume')
@@ -191,6 +200,10 @@ contains
          if (self%save_process_rates) then
             _SET_DIAGNOSTIC_(self%id_remin_det, remin_n * secs_per_day)
          end if
+         if (self%save_dic_changes) then
+            _SET_DIAGNOSTIC_(self%id_dic_prod_aer, remin_c * secs_per_day)
+         end if
+
 
          if (self%save_alkalinity_changes) then
             _SET_DIAGNOSTIC_(self%id_alk_prod_aer, alk_prod_aer * secs_per_day)
