@@ -56,6 +56,7 @@ module phytoplankton
       type(type_diagnostic_variable_id) :: id_o2_prod
       type(type_diagnostic_variable_id) :: id_new_prod
       type(type_diagnostic_variable_id) :: id_reg_prod
+      type(type_diagnostic_variable_id) :: id_dic_pp, id_dic_calcite
       type(type_diagnostic_variable_id) :: id_alk_pp
       type(type_diagnostic_variable_id) :: id_alk_calcite, id_calcite_prod
 
@@ -81,6 +82,7 @@ module phytoplankton
       ! --- Diagnostic switches
       logical :: save_process_rates
       logical :: save_alkalinity_changes
+      logical :: save_dic_changes
 
    contains
       procedure :: initialize
@@ -134,6 +136,8 @@ contains
 
       call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', 'Save alkalinity-change diagnostics', &
                               default=.false.)
+      call self%get_parameter(self%save_dic_changes, 'dic_changes', '', &
+           'Save DIC-change diagnostics', default=.false.)
 
       call self%get_parameter(self%calcify, 'calcify', '', &
                               'Enable PIC production from phytoplankton mortality', default=.false.)
@@ -227,6 +231,14 @@ contains
                                                 'Regenerated production (NH4-supported)')
 
       end if
+      if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_pp, 'DIC_PP', 'mmol C m-3 d-1', &
+               'DIC change due to organic carbon fixation; per water volume')
+         if (self%calcify) call self%register_diagnostic_variable(self%id_dic_calcite, &
+               'DIC_CALC_PRECIP', 'mmol C m-3 d-1', &
+               'DIC change due to biotic calcite precipitation; per water volume')
+      end if
+
 
       if (self%save_alkalinity_changes) then
 
@@ -489,6 +501,11 @@ contains
             _SET_DIAGNOSTIC_(self%id_o2_prod,  o2_change * secs_pr_day)
 
          end if
+         if (self%save_dic_changes) then
+            _SET_DIAGNOSTIC_(self%id_dic_pp, -redfield_c_to_n * tpp * secs_pr_day)
+            if (self%calcify) _SET_DIAGNOSTIC_(self%id_dic_calcite, -calcite_prod * secs_pr_day)
+         end if
+
 
          if (self%save_alkalinity_changes) then
             _SET_DIAGNOSTIC_(self%id_alk_pp, (alk_change + 2.0_rk * calcite_prod) * secs_pr_day)
