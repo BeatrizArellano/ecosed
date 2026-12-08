@@ -50,6 +50,7 @@ module zooplankton
       type(type_diagnostic_variable_id) :: id_GRAZE
       type(type_diagnostic_variable_id), allocatable :: id_GRAZE_PREY(:)
       type(type_diagnostic_variable_id) :: id_o2_cons
+      type(type_diagnostic_variable_id) :: id_dic_resp
       type(type_diagnostic_variable_id) :: id_alk_resp
 
       ! --- Parameters
@@ -70,6 +71,7 @@ module zooplankton
       ! --- Diagnostic switches
       logical :: save_process_rates
       logical :: save_alkalinity_changes
+      logical :: save_dic_changes
 
    contains
       procedure :: initialize
@@ -136,6 +138,8 @@ contains
 
       call self%get_parameter(self%save_alkalinity_changes, 'alkalinity_changes', '', &
                               'Save alkalinity-change diagnostics', default=.false.)
+      call self%get_parameter(self%save_dic_changes, 'dic_changes', '', &
+           'Save DIC-change diagnostics', default=.false.)
 
       !-------------------------------------------------------------------------------------------------
       ! State variable
@@ -216,6 +220,11 @@ contains
                                                 'O2 consumption from zooplankton respiration')
 
       end if
+      if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_resp, 'DIC_RESP', 'mmol C m-3 d-1', &
+               'DIC production due to zooplankton respiration; per water volume')
+      end if
+
 
       if (self%save_alkalinity_changes) then
 
@@ -455,6 +464,10 @@ contains
 
             _SET_DIAGNOSTIC_(self%id_o2_cons, o2_cons * secs_pr_day)
          end if
+         if (self%save_dic_changes) then
+            _SET_DIAGNOSTIC_(self%id_dic_resp, dic_change * secs_pr_day)
+         end if
+
 
          if (self%save_alkalinity_changes) then
             _SET_DIAGNOSTIC_(self%id_alk_resp, alk_change * secs_pr_day)
