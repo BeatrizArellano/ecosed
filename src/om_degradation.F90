@@ -217,9 +217,11 @@ contains
          call self%register_diagnostic_variable(self%id_dic_prod_fe, 'DIC_PROD_FE', 'mmol C m-3 d-1', &
               'DIC from Fe reduction-linked POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_dic_prod_so4, 'DIC_PROD_SO4', 'mmol C m-3 d-1', &
-              'DIC from sulfate reduction-linked POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+              'DIC from sulfate reduction-linked POM remineralisation; ' // &
+              'per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_dic_prod_ch4, 'DIC_PROD_CH4', 'mmol C m-3 d-1', &
-              'DIC from methanogenic (half the remineralised carbon) POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+              'DIC from methanogenic POM remineralisation (0.5 DIC per organic C); ' // &
+              'per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_dic_prod_rem, 'DIC_PROD_REM', 'mmol C m-3 d-1', &
               'DIC from total POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
       end if
