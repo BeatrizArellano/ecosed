@@ -12,7 +12,7 @@
 ! to NH4, and carbon respiration to DIC. Mortality also contributes to POM.
 !
 ! Particulate losses contribute to the shared pelagic POM-production aggregate.
-! A fixed Redfield C:N ratio is used to convert ingested prey nitrogen to carbon.
+! Fixed Redfield prey and zoo C:N and production-weighted POM C:N close the carbon budget.
 !
 ! With one prey and pref1 = 1, the formulation reduces to the original one-prey Holling-II equation.
 !-------------------------------------------------------------------------------------------------------
@@ -63,7 +63,6 @@ module zooplankton
 
       real(rk) :: sloppy_feed
       real(rk) :: beta_n
-      real(rk) :: beta_c
       real(rk) :: k_zoo
 
       real(rk) :: o2_per_c
@@ -124,11 +123,9 @@ contains
       call self%get_parameter(self%beta_n, 'beta_n', '-', 'Zooplankton nitrogen assimilation efficiency', &
                               default=0.77_rk, minimum=0.0_rk, maximum=1.0_rk)
 
-      call self%get_parameter(self%beta_c, 'beta_c', '-', 'Zooplankton carbon assimilation efficiency', &
-                              default=0.64_rk, minimum=0.0_rk, maximum=1.0_rk)
-
-      call self%get_parameter(self%k_zoo, 'k_zoo', '-', 'Zooplankton net carbon growth efficiency', &
-                              default=0.80_rk, minimum=0.0_rk, maximum=1.0_rk)
+      ! Legacy configurations: k_zoo_new = beta_c_old * k_zoo_old.
+      call self%get_parameter(self%k_zoo, 'k_zoo', '-', 'Effective growth efficiency after sloppy feeding', &
+                              default=0.512_rk, minimum=0.0_rk, maximum=1.0_rk)
 
       call self%get_parameter(self%o2_per_c, 'o2_per_c', 'mol O2 mol C-1', &
                               'Effective O2 consumed per C respired', default=1.3_rk)
@@ -251,13 +248,11 @@ contains
       real(rk) :: food
       real(rk) :: grazing_specific
       real(rk) :: graze
-      real(rk) :: ing_n, ing_c
+      real(rk) :: ing_n
       real(rk) :: sloppy_n
-      real(rk) :: assim_n, assim_c
+      real(rk) :: assim_n
       real(rk) :: egestion_n
 
-      real(rk) :: grow_n_pot
-      real(rk) :: grow_c_pot
       real(rk) :: zoo_growth
 
       real(rk) :: zoo_excr_n
@@ -334,39 +329,29 @@ contains
 
             graze = sum(graze_prey)
 
-            ! Grazed prey expressed in nitrogen and carbon units.
+            ! Grazed prey expressed in nitrogen units.
             ing_n = graze
-            ing_c = redfield_c_to_n * graze
 
-            ! Sloppy feeding: the fraction sloppy_feed of grazed material is lost
-            ! directly to POM before assimilation (as in the legacy model).
+            ! Sloppy feeding transfers a fraction of grazing directly to POM.
             sloppy_n = self%sloppy_feed * ing_n
 
-            ! Remaining ingested material is available for assimilation.
+            ! Material available for assimilation after sloppy feeding.
             assim_n = max(0.0_rk, (1.0_rk - self%sloppy_feed) * ing_n)
-            assim_c = max(0.0_rk, (1.0_rk - self%sloppy_feed) * ing_c)
 
-            ! Egestion (faecal material): (1 - beta_n) * remaining ingested N.
-            ! As in the old model, only beta_n sets this N-partitioning loss;
-            ! beta_c influences carbon-limited growth and respiration below.
+            ! Unassimilated nitrogen is egested as faecal POM.
             egestion_n = (1.0_rk - self%beta_n) * assim_n
 
-            ! Nitrogen-limited growth potential = beta_n * assimilated N.
-            ! Carbon-limited growth potential = beta_c * k_zoo * assimilated C / C:N.
-            ! Here k_zoo denotes the fraction of assimilated carbon potentially
-            ! allocated to zooplankton production; the rest is not assigned
-            ! explicitly to a separate state variable.
-            grow_n_pot = self%beta_n * assim_n
-            grow_c_pot = self%beta_c * self%k_zoo * assim_c / redfield_c_to_n
+            ! Growth cannot exceed assimilated nitrogen or the effective
+            ! growth efficiency (legacy beta_c * k_zoo).
+            zoo_growth = min(self%beta_n, self%k_zoo) * assim_n
 
-            ! Actual zooplankton growth is limited by the more restrictive element.
-            zoo_growth = min(grow_n_pot, grow_c_pot)
-
-            ! Excess assimilated N is excreted to NH4 and excess assimilated C
-            ! is respired to DIC, using the same equations as the legacy model.
-            ! Both fluxes are non-negative and depend on the limiting element.
+            ! Excess assimilated nitrogen is excreted to ammonium.
             zoo_excr_n = max(0.0_rk, self%beta_n * assim_n - zoo_growth)
-            zoo_resp_c = max(0.0_rk, self%beta_c * assim_c - redfield_c_to_n * zoo_growth)
+
+            ! Close the carbon balance assuming fixed Redfield prey and zoo
+            ! stoichiometry and a Redfield production-weighted POM C:N ratio.
+            ! Carbon not retained in biomass or POM is returned to DIC.
+            zoo_resp_c = redfield_c_to_n * zoo_excr_n
 
             ! Quadratic mortality = m_zoo2 * zoo^2, representing density-dependent
             ! biomass loss transferred to POM, as in the legacy model.
