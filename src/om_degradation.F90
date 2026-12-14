@@ -33,6 +33,8 @@ module om_degradation
       ! --- Diagnostics
       type(type_diagnostic_variable_id) :: id_total_pom
 
+      type(type_diagnostic_variable_id) :: id_rem_l, id_rem_s, id_rem_r
+      type(type_diagnostic_variable_id) :: id_pom_prod_l, id_pom_prod_s, id_pom_prod_r
       type(type_diagnostic_variable_id) :: id_rem
       type(type_diagnostic_variable_id) :: id_rem_aer
       type(type_diagnostic_variable_id) :: id_rem_denit
@@ -42,8 +44,10 @@ module om_degradation
       type(type_diagnostic_variable_id) :: id_rem_ch4
       type(type_diagnostic_variable_id) :: id_nloss_denit
 
+      type(type_diagnostic_variable_id) :: id_dic_prod_l, id_dic_prod_s, id_dic_prod_r
       type(type_diagnostic_variable_id) :: id_dic_prod_aer, id_dic_prod_denit, id_dic_prod_mn
       type(type_diagnostic_variable_id) :: id_dic_prod_fe, id_dic_prod_so4, id_dic_prod_ch4, id_dic_prod_rem
+      type(type_diagnostic_variable_id) :: id_alk_prod_l, id_alk_prod_s, id_alk_prod_r
       type(type_diagnostic_variable_id) :: id_alk_prod_aer
       type(type_diagnostic_variable_id) :: id_alk_prod_denit
       type(type_diagnostic_variable_id) :: id_alk_prod_mn
@@ -191,6 +195,18 @@ contains
                   'Prescribed pyrite formation rate; per solid volume in sediment (per water volume otherwise)')
           call self%register_diagnostic_variable(self%id_rem, 'REM', 'mmol N m-3 d-1', &
              'Total organic matter remineralisation rate; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_rem_l, 'REM_L', 'mmol N m-3 d-1', &
+            'Labile OM remineralisation; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_rem_s, 'REM_S', 'mmol N m-3 d-1', &
+            'Semi-labile OM remineralisation; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_rem_r, 'REM_R', 'mmol N m-3 d-1', &
+            'Refractory OM remineralisation; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_pom_prod_l, 'POM_PROD_L', 'mmol N m-3 d-1', &
+            'Gross labile POM production; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_pom_prod_s, 'POM_PROD_S', 'mmol N m-3 d-1', &
+            'Gross semi-labile POM production; per solid volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_pom_prod_r, 'POM_PROD_R', 'mmol N m-3 d-1', &
+            'Gross refractory POM production; per solid volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_rem_aer, 'REM_AER', 'mmol N m-3 d-1', &
             'Aerobic remineralisation rate; per solid volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_rem_denit, 'REM_DENIT', 'mmol N m-3 d-1', &
@@ -208,6 +224,12 @@ contains
       end if
 
       if (self%save_dic_changes) then
+         call self%register_diagnostic_variable(self%id_dic_prod_l, 'DIC_PROD_L', 'mmol C m-3 d-1', &
+            'DIC from labile OM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_s, 'DIC_PROD_S', 'mmol C m-3 d-1', &
+            'DIC from semi-labile OM remineralisation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_dic_prod_r, 'DIC_PROD_R', 'mmol C m-3 d-1', &
+            'DIC from refractory OM remineralisation; per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_dic_prod_aer, 'DIC_PROD_AER', 'mmol C m-3 d-1', &
               'DIC from aerobic POM remineralisation; per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_dic_prod_denit, 'DIC_PROD_DENIT', 'mmol C m-3 d-1', &
@@ -230,6 +252,15 @@ contains
          if (self%form_pyrite) call self%register_diagnostic_variable(self%id_alk_prod_pyrite, &
                'ALK_PROD_PYRITE', 'mmol eq m-3 d-1', &
                   'Incremental TA from pyrite formation; per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_alk_prod_l, 'ALK_PROD_L', 'mmol eq m-3 d-1', &
+            'Alkalinity from labile OM remineralisation excluding pyrite; ' // &
+            'per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_alk_prod_s, 'ALK_PROD_S', 'mmol eq m-3 d-1', &
+            'Alkalinity from semi-labile OM remineralisation excluding pyrite; ' // &
+            'per porewater volume in sediment (per water volume otherwise)')
+         call self%register_diagnostic_variable(self%id_alk_prod_r, 'ALK_PROD_R', 'mmol eq m-3 d-1', &
+            'Alkalinity from refractory OM remineralisation excluding pyrite; ' // &
+            'per porewater volume in sediment (per water volume otherwise)')
           call self%register_diagnostic_variable(self%id_alk_prod_aer, 'ALK_PROD_AER', 'mmol eq m-3 d-1', &
              'Alkalinity change due to aerobic remineralisation; per porewater volume in sediment (per water volume otherwise)')
          call self%register_diagnostic_variable(self%id_alk_prod_denit, 'ALK_PROD_DENIT', 'mmol eq m-3 d-1', &
@@ -281,6 +312,8 @@ contains
                   rem_fe_total, rem_so4_total, rem_ch4_total, rem_total
 
       ! Stoichiometric products and sinks
+      real(rk) :: dic_prod_l, dic_prod_s, dic_prod_r
+      real(rk) :: alk_prod_l, alk_prod_s, alk_prod_r
       real(rk) :: dic_prod_rem
       real(rk) :: dic_prod_aer, dic_prod_denit, dic_prod_mn, dic_prod_fe, dic_prod_so4, dic_prod_ch4
       real(rk) :: o2_cons_rem
@@ -776,6 +809,22 @@ contains
          ! Convert DIC production from solid-phase to porewater-volume units. 
          dic_prod_rem = p2d * dic_prod_rem 
 
+         ! Fraction-specific DIC (methanogenesis generates 0.5 mol DIC per C).
+         dic_prod_l = self%c_to_n_pom_l * (rem_pom_l_tot - 0.5_rk * rem_pom_l_ch4)
+         dic_prod_s = self%c_to_n_pom_s * (rem_pom_s_tot - 0.5_rk * rem_pom_s_ch4)
+         dic_prod_r = self%c_to_n_pom_r * (rem_pom_r_tot - 0.5_rk * rem_pom_r_ch4)
+
+         ! Fraction-specific TA, excluding the separately diagnosed pyrite increment.
+         alk_prod_l = (1.0_rk - 1.0_rk/self%n_to_p_pom_l) * rem_pom_l_tot &
+                    + self%c_to_n_pom_l * (0.8_rk*rem_pom_l_denit + 4.0_rk*rem_pom_l_mn &
+                    + 8.0_rk*rem_pom_l_fe + rem_pom_l_so4)
+         alk_prod_s = (1.0_rk - 1.0_rk/self%n_to_p_pom_s) * rem_pom_s_tot &
+                    + self%c_to_n_pom_s * (0.8_rk*rem_pom_s_denit + 4.0_rk*rem_pom_s_mn &
+                    + 8.0_rk*rem_pom_s_fe + rem_pom_s_so4)
+         alk_prod_r = (1.0_rk - 1.0_rk/self%n_to_p_pom_r) * rem_pom_r_tot &
+                    + self%c_to_n_pom_r * (0.8_rk*rem_pom_r_denit + 4.0_rk*rem_pom_r_mn &
+                    + 8.0_rk*rem_pom_r_fe + rem_pom_r_so4)
+
          ! Alkalinity
          ! Convert alkalinity production from solid-phase volume units to porewater-volume units.
          alk_prod_tot = p2d * (alk_prod_aer + alk_prod_denit + alk_prod_mn + alk_prod_fe + alk_prod_so4 + alk_prod_ch4 + alk_prod_pyrite)
@@ -815,6 +864,12 @@ contains
 
          if (self%save_process_rates) then
             if (self%form_pyrite) _SET_DIAGNOSTIC_(self%id_pyrite_form, pyrite_prod*secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_rem_l, rem_pom_l_tot * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_rem_s, rem_pom_s_tot * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_rem_r, rem_pom_r_tot * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_pom_prod_l, self%frac_lab * pom_prod_n * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_pom_prod_s, self%frac_semi * pom_prod_n * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_pom_prod_r, self%frac_ref * pom_prod_n * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_rem,         rem_total       * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_rem_aer,     rem_aer_total   * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_rem_denit,   rem_denit_total * secs_pr_day)
@@ -826,6 +881,9 @@ contains
          end if
 
          if (self%save_dic_changes) then
+             _SET_DIAGNOSTIC_(self%id_dic_prod_l, p2d * dic_prod_l * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_s, p2d * dic_prod_s * secs_pr_day)
+             _SET_DIAGNOSTIC_(self%id_dic_prod_r, p2d * dic_prod_r * secs_pr_day)
              _SET_DIAGNOSTIC_(self%id_dic_prod_aer, p2d * dic_prod_aer * secs_pr_day)
              _SET_DIAGNOSTIC_(self%id_dic_prod_denit, p2d * dic_prod_denit * secs_pr_day)
              _SET_DIAGNOSTIC_(self%id_dic_prod_mn, p2d * dic_prod_mn * secs_pr_day)
@@ -836,6 +894,9 @@ contains
          end if
 
          if (self%save_alkalinity_changes) then
+            _SET_DIAGNOSTIC_(self%id_alk_prod_l, p2d * alk_prod_l * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_alk_prod_s, p2d * alk_prod_s * secs_pr_day)
+            _SET_DIAGNOSTIC_(self%id_alk_prod_r, p2d * alk_prod_r * secs_pr_day)
             if (self%form_pyrite) _SET_DIAGNOSTIC_(self%id_alk_prod_pyrite, p2d*alk_prod_pyrite*secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_alk_prod_aer,   p2d * alk_prod_aer   * secs_pr_day)
             _SET_DIAGNOSTIC_(self%id_alk_prod_denit, p2d * alk_prod_denit * secs_pr_day)
